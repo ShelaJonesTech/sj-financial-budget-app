@@ -580,21 +580,43 @@
                 <!-- Metric Cards -->
                 <div class="grid grid-cols-2 gap-3">
                     <div class="bg-[#102224] p-4 rounded-2xl border border-slate-850 shadow-sm">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-slate-400" id="chartsSavingsRatioPeriodLabel">Savings Ratio</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Income</span>
+                        <h4 id="chartsTotalIncome" class="text-lg font-extrabold text-[#A8F0DD] mt-1">$0.00</h4>
+                        <p class="text-[9px] text-slate-500 mt-0.5">Income captured</p>
+                    </div>
+                    <div class="bg-[#102224] p-4 rounded-2xl border border-slate-850 shadow-sm">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Expenses</span>
+                        <h4 id="chartsTotalExpenses" class="text-lg font-extrabold text-rose-400 mt-1">$0.00</h4>
+                        <p class="text-[9px] text-slate-500 mt-0.5">Expenses spent</p>
+                    </div>
+                    <div class="bg-[#102224] p-4 rounded-2xl border border-slate-850 shadow-sm">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest" id="chartsSavingsRatioPeriodLabel">Savings Ratio</span>
                         <h4 id="chartsSavingsRatio" class="text-xl font-extrabold text-[#3BC7B0] mt-1">0%</h4>
                         <p class="text-[9px] text-slate-500 mt-0.5">Of period income saved</p>
                     </div>
                     <div class="bg-[#102224] p-4 rounded-2xl border border-slate-850 shadow-sm">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-slate-400">Top Outflow Category</span>
-                        <h4 id="chartsTopExpenseCategory" class="text-sm font-extrabold text-rose-450 mt-1 truncate">None</h4>
-                        <p class="text-[9px] text-slate-500 mt-0.5">Primary spending driver</p>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Net Remaining</span>
+                        <h4 id="chartsNetRemaining" class="text-lg font-extrabold text-[#3BC7B0] mt-1">$0.00</h4>
+                        <p class="text-[9px] text-slate-500 mt-0.5">Income minus expenses</p>
                     </div>
                 </div>
 
-                <!-- Main Chart Card -->
+                <!-- Income vs Expenses Chart Card -->
                 <div class="glossy-card p-5 rounded-3xl border border-slate-750/60 shadow-xl space-y-4">
                     <div class="flex justify-between items-center">
-                        <h3 class="font-bold text-xs text-slate-350 uppercase tracking-wider">Outflow Distribution Chart</h3>
+                        <h3 class="font-bold text-xs text-slate-350 uppercase tracking-wider">Income vs Expenses</h3>
+                        <span class="text-[9px] text-slate-400 font-semibold uppercase" id="chartsIncomeExpensePeriodLabel">Current Period</span>
+                    </div>
+                    <div class="relative w-full h-56 flex justify-center mx-auto">
+                        <canvas id="incomeExpenseChartCanvas"></canvas>
+                    </div>
+                    <p class="text-[10px] text-slate-500 leading-normal">This chart compares the income you entered against expenses recorded for the same budget session.</p>
+                </div>
+
+                <!-- Expense Category Breakdown Chart Card -->
+                <div class="glossy-card p-5 rounded-3xl border border-slate-750/60 shadow-xl space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-xs text-slate-350 uppercase tracking-wider">Expense Category Breakdown</h3>
                         <span class="text-[9px] text-slate-400 font-semibold uppercase">Category Allocation</span>
                     </div>
                     <div class="relative w-full aspect-square max-h-60 flex justify-center mx-auto">
@@ -602,8 +624,8 @@
                         <!-- Backup empty visual fallback -->
                         <div id="emptyChartFallback" class="absolute inset-0 flex flex-col justify-center items-center text-center p-6 bg-slate-900 rounded-2xl hidden">
                             <i class="fa-solid fa-chart-pie text-3xl text-slate-600 mb-2"></i>
-                            <p class="text-xs font-semibold text-slate-400">No category transactions found</p>
-                            <p class="text-[10px] text-slate-500 mt-1">Add an expense to render distribution charts.</p>
+                            <p class="text-xs font-semibold text-slate-400">No expense categories found</p>
+                            <p class="text-[10px] text-slate-500 mt-1">Add an expense to render your expense category chart.</p>
                         </div>
                     </div>
                 </div>
@@ -1127,7 +1149,7 @@
 
                     <div class="space-y-1.5">
                         <h4 class="font-bold text-[#3BC7B0]">Step 7: Review your charts and summary</h4>
-                        <p class="text-slate-400 text-[11px]">Use Charts and Summary to review income, expenses, net remaining, category breakdowns, outflow distribution, and budget progress based on your selected budget period.</p>
+                        <p class="text-slate-400 text-[11px]">Use Charts and Summary to review official income, expenses, net remaining, budget remaining, category breakdowns, and budget progress based on your selected budget period.</p>
                     </div>
 
                     <div class="space-y-1.5">
@@ -1235,6 +1257,7 @@
         let tempSelectedPeriod = 'Biweekly'; // Temporary selection for Period in Checkpoint 2
 
         let outflowChartInstance = null;
+        let incomeExpenseChartInstance = null;
 
         // Calculator states
         let calcExpression = '';
@@ -1244,6 +1267,7 @@
         window.onload = function() {
             loadSavedData();
             updateSetupStepsUI();
+            setupIncomeExpenseChart();
             setupOutflowChart();
             switchTab('budget');
 
@@ -2521,6 +2545,58 @@
             }
         }
 
+        // Set up income vs expenses bar chart
+        function setupIncomeExpenseChart() {
+            const canvas = document.getElementById('incomeExpenseChartCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (incomeExpenseChartInstance) return;
+
+            incomeExpenseChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Income', 'Expenses', 'Net Remaining'],
+                    datasets: [{
+                        label: 'Amount',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#A8F0DD', '#FB7185', '#3BC7B0'],
+                        borderColor: ['#3BC7B0', '#FB7185', '#0F6F73'],
+                        borderWidth: 1,
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return formatCurrency(context.parsed.y || 0);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#94a3b8', font: { family: 'Manrope', size: 10, weight: 'bold' } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'Manrope', size: 10 },
+                                callback: function(value) { return formatCurrency(value); }
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.12)' }
+                        }
+                    }
+                }
+            });
+        }
+
         // Set up Chart.js canvas elements
         function setupOutflowChart() {
             const canvas = document.getElementById('outflowChartCanvas');
@@ -2588,6 +2664,27 @@
                 if (t.type === 'income') totalIncome += parseFloat(t.amount) || 0;
                 else totalExpenses += parseFloat(t.amount) || 0;
             });
+
+            const netRemaining = totalIncome - totalExpenses;
+            const totalIncomeEl = document.getElementById('chartsTotalIncome');
+            if (totalIncomeEl) totalIncomeEl.innerText = formatCurrency(totalIncome);
+            const totalExpensesEl = document.getElementById('chartsTotalExpenses');
+            if (totalExpensesEl) totalExpensesEl.innerText = formatCurrency(totalExpenses);
+            const netRemainingEl = document.getElementById('chartsNetRemaining');
+            if (netRemainingEl) {
+                netRemainingEl.innerText = formatCurrency(netRemaining);
+                netRemainingEl.className = netRemaining < 0 ? "text-lg font-extrabold text-rose-500 mt-1" : "text-lg font-extrabold text-[#3BC7B0] mt-1";
+            }
+            const incomeExpensePeriodLabel = document.getElementById('chartsIncomeExpensePeriodLabel');
+            if (incomeExpensePeriodLabel) incomeExpensePeriodLabel.innerText = `${APP_STATE.frequency || 'Current'} Period`;
+
+            if (!incomeExpenseChartInstance) {
+                setupIncomeExpenseChart();
+            }
+            if (incomeExpenseChartInstance) {
+                incomeExpenseChartInstance.data.datasets[0].data = [totalIncome, totalExpenses, Math.max(netRemaining, 0)];
+                incomeExpenseChartInstance.update();
+            }
 
             // 1. Savings Ratio
             const savingsRatio = totalIncome > 0 ? Math.round(((totalIncome - totalExpenses) / totalIncome) * 100) : 0;
@@ -2758,6 +2855,10 @@
             if (outflowChartInstance) {
                 outflowChartInstance.destroy();
                 outflowChartInstance = null;
+            }
+            if (incomeExpenseChartInstance) {
+                incomeExpenseChartInstance.destroy();
+                incomeExpenseChartInstance = null;
             }
             switchTab('budget');
             showToast("Application storage cleared successfully.", "fa-circle-check", "brand");
